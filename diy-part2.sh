@@ -62,13 +62,14 @@ if [ "$ENABLE_KOMARI_AGENT" = "true" ]; then
     echo "CONFIG_PACKAGE_luci-i18n-komari-agent-zh-cn=y" >> .config
 fi
 
-# 修改默认主题
-sed -i 's/luci-theme-bootstrap/luci-theme-argon/g' feeds/luci/collections/luci/Makefile
-
-# 默认主题切到 maofan
-# 切换主题靠 luci.main.mediaurlbase。30_luci-theme-argon 会在首启时把它设成
-# /luci-static/argon，而 zzz-default-settings 在 /etc/uci-defaults 里最后执行
-# （z 排在所有数字之后），所以在这里覆盖能生效。
+# 默认主题 = maofan（唯一机制：luci.main.mediaurlbase）
+# 只认 mediaurlbase 一个开关，不再动 luci 集合的依赖关系：
+#   * 决定装哪些主题包的是 .config（argon、maofan 都显式 =y），集合依赖管不到这里；
+#   * 首启时 30-luci-theme-argon 会先把 mediaurlbase 设成 /luci-static/argon，
+#     而 zzz-default-settings 在 /etc/uci-defaults 里最后执行（z 排在所有数字之后），
+#     这里覆盖就是最终值。
+# 换主题不用改脚本：LuCI 里选主题会自己 uci commit，重启不会被这些脚本回滚
+# （uci-defaults 首启成功后会自我删除，只跑一次）。
 sed -i "\$i uci set luci.main.mediaurlbase='/luci-static/maofan'" package/lean/default-settings/files/zzz-default-settings
 sed -i "\$i uci commit luci" package/lean/default-settings/files/zzz-default-settings
 
