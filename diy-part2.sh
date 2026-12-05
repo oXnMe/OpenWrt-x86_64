@@ -65,6 +65,18 @@ fi
 # 修改默认主题
 sed -i 's/luci-theme-bootstrap/luci-theme-argon/g' feeds/luci/collections/luci/Makefile
 
+# 默认主题切到 maofan
+# 切换主题靠 luci.main.mediaurlbase。30_luci-theme-argon 会在首启时把它设成
+# /luci-static/argon，而 zzz-default-settings 在 /etc/uci-defaults 里最后执行
+# （z 排在所有数字之后），所以在这里覆盖能生效。
+sed -i "\$i uci set luci.main.mediaurlbase='/luci-static/maofan'" package/lean/default-settings/files/zzz-default-settings
+sed -i "\$i uci commit luci" package/lean/default-settings/files/zzz-default-settings
+
+# maofan 采集守护进程：镜像构建阶段不会执行 ipk 的 postinst，所以 upstream
+# 在 postinst 里做的 enable/start 不会发生。这里补上：首启建立开机自启并立即拉起。
+sed -i "\$i /etc/init.d/maofan-collector enable" package/lean/default-settings/files/zzz-default-settings
+sed -i "\$i /etc/init.d/maofan-collector start" package/lean/default-settings/files/zzz-default-settings
+
 # 添加自定义源
 echo 'src/gz openwrt_kiddin9 https://dl.openwrt.ai/latest/packages/x86_64/kiddin9' >> package/system/opkg/files/customfeeds.conf
 

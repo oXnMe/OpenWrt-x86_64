@@ -25,6 +25,23 @@ git clone https://github.com/jerrykuku/luci-theme-argon.git package/luci-theme-a
 git clone https://github.com/jerrykuku/luci-app-argon-config.git package/luci-app-argon-config
 cp -f $GITHUB_WORKSPACE/images/bg1.jpg package/luci-theme-argon/htdocs/luci-static/argon/img/bg1.jpg
 
+# maofan 主题（三件套：theme + app + data，另含 C 版 NAT 探测工具 maofan-stun）
+# 上游把四个包放在仓库的 packages/ 子目录里，而 OpenWrt 只扫描 package/*/Makefile
+# 这一层，所以不能直接 clone 整个仓库到 package/，要把每个包单独拷进来。
+git clone --depth=1 https://github.com/huladabang/luci-theme-maofan /tmp/luci-theme-maofan-src \
+    || { echo "::error::clone luci-theme-maofan 失败"; exit 1; }
+rm -rf /tmp/luci-theme-maofan-src/.git /tmp/luci-theme-maofan-src/.github \
+       /tmp/luci-theme-maofan-src/docs /tmp/luci-theme-maofan-src/tests \
+       /tmp/luci-theme-maofan-src/scripts
+cp -r /tmp/luci-theme-maofan-src/packages/. package/
+ls -d package/luci-theme-maofan package/luci-app-maofan package/maofan-data package/maofan-stun
+# 上游仓库里 init.d 脚本是 644（他们自己的 build-ipk.py 按路径白名单强制 0755），
+# 直接进源码树编译会保留 644，导致开机 enable/start 失败。这里补齐同样的权限。
+chmod 755 package/maofan-data/root/etc/init.d/maofan-collector \
+          package/maofan-data/root/usr/libexec/maofan-run \
+          package/maofan-data/root/usr/libexec/rpcd/maofan \
+          package/luci-theme-maofan/root/etc/uci-defaults/30-luci-theme-maofan
+
 # serverchan
 git clone https://github.com/tty228/luci-app-wechatpush.git package/luci-app-wechatpush
 
