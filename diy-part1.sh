@@ -12,69 +12,91 @@
 
 # ssrp
 if [ "$ENABLE_SSRP" = "true" ]; then
-    git clone -b master --depth=1 https://github.com/fw876/helloworld.git package/luci-app-ssr-plus
+    git clone -b master --depth=1 https://github.com/fw876/helloworld.git package/luci-app-ssr-plus \
+        || { echo "::error::clone helloworld 失败"; exit 1; }
 fi
 
 # passwall2
 if [ "$ENABLE_PASSWALL2" = "true" ]; then
-    git clone --depth=1 https://github.com/Openwrt-Passwall/openwrt-passwall2 package/luci-app-passwall2
+    git clone --depth=1 https://github.com/Openwrt-Passwall/openwrt-passwall2 package/luci-app-passwall2 \
+        || { echo "::error::clone openwrt-passwall2 失败"; exit 1; }
+    # 仅稀疏检出 hysteria，避免覆盖 feeds/packages 同名包
+    git clone --depth=1 --filter=blob:none --sparse https://github.com/Openwrt-Passwall/openwrt-passwall-packages /tmp/passwall-packages-src \
+        || { echo "::error::clone openwrt-passwall-packages 失败"; exit 1; }
+    git -C /tmp/passwall-packages-src sparse-checkout set hysteria \
+        || { echo "::error::sparse-checkout hysteria 失败"; exit 1; }
+    cp -r /tmp/passwall-packages-src/hysteria package/hysteria
+    rm -rf /tmp/passwall-packages-src
 fi
 
 # argon
-git clone https://github.com/jerrykuku/luci-theme-argon.git package/luci-theme-argon
-git clone https://github.com/jerrykuku/luci-app-argon-config.git package/luci-app-argon-config
-cp -f $GITHUB_WORKSPACE/images/bg1.jpg package/luci-theme-argon/htdocs/luci-static/argon/img/bg1.jpg
+git clone --depth=1 https://github.com/jerrykuku/luci-theme-argon.git package/luci-theme-argon \
+    || { echo "::error::clone luci-theme-argon 失败"; exit 1; }
+git clone --depth=1 https://github.com/jerrykuku/luci-app-argon-config.git package/luci-app-argon-config \
+    || { echo "::error::clone luci-app-argon-config 失败"; exit 1; }
+# 新版 argon 从 background/ 目录加载本地登录背景
+mkdir -p package/luci-theme-argon/htdocs/luci-static/argon/background
+cp -f "$GITHUB_WORKSPACE/images/bg1.jpg" package/luci-theme-argon/htdocs/luci-static/argon/background/bg1.jpg
 
-# maofan 主题（三件套：theme + app + data，另含 C 版 NAT 探测工具 maofan-stun）
-# 上游把四个包放在仓库的 packages/ 子目录里，而 OpenWrt 只扫描 package/*/Makefile
-# 这一层，所以不能直接 clone 整个仓库到 package/，要把每个包单独拷进来。
+# maofan
 git clone --depth=1 https://github.com/huladabang/luci-theme-maofan /tmp/luci-theme-maofan-src \
     || { echo "::error::clone luci-theme-maofan 失败"; exit 1; }
 rm -rf /tmp/luci-theme-maofan-src/.git /tmp/luci-theme-maofan-src/.github \
        /tmp/luci-theme-maofan-src/docs /tmp/luci-theme-maofan-src/tests \
        /tmp/luci-theme-maofan-src/scripts
 cp -r /tmp/luci-theme-maofan-src/packages/. package/
+rm -rf /tmp/luci-theme-maofan-src
 ls -d package/luci-theme-maofan package/luci-app-maofan package/maofan-data package/maofan-stun
-# 上游仓库里 init.d 脚本是 644（他们自己的 build-ipk.py 按路径白名单强制 0755），
-# 直接进源码树编译会保留 644，导致开机 enable/start 失败。这里补齐同样的权限。
-chmod 755 package/maofan-data/root/etc/init.d/maofan-collector \
-          package/maofan-data/root/usr/libexec/maofan-run \
-          package/maofan-data/root/usr/libexec/rpcd/maofan \
-          package/luci-theme-maofan/root/etc/uci-defaults/30-luci-theme-maofan
 
 # serverchan
-git clone https://github.com/tty228/luci-app-wechatpush.git package/luci-app-wechatpush
+git clone --depth=1 https://github.com/tty228/luci-app-wechatpush.git package/luci-app-wechatpush \
+    || { echo "::error::clone luci-app-wechatpush 失败"; exit 1; }
 
 # openappfilter
-git clone https://github.com/destan19/OpenAppFilter.git package/OpenAppFilter
+git clone --depth=1 https://github.com/destan19/OpenAppFilter.git package/OpenAppFilter \
+    || { echo "::error::clone OpenAppFilter 失败"; exit 1; }
 
 # lucky
-git clone https://github.com/gdy666/luci-app-lucky.git package/lucky
+git clone --depth=1 https://github.com/gdy666/luci-app-lucky.git package/lucky \
+    || { echo "::error::clone luci-app-lucky 失败"; exit 1; }
 
 # iStore
 if [ "$ENABLE_ISTORE" = "true" ]; then
-    git clone https://github.com/linkease/istore
-    mv istore/luci/* package
-    rm -rf istore
+    git clone --depth=1 https://github.com/linkease/istore /tmp/istore-src \
+        || { echo "::error::clone istore 失败"; exit 1; }
+    mv /tmp/istore-src/luci/* package/
+    rm -rf /tmp/istore-src
 fi
 
 # 在线用户
-git clone https://github.com/haiibo/packages
-mv packages/luci-app-onliner package
-rm -rf packages
+git clone --depth=1 --filter=blob:none --sparse https://github.com/haiibo/packages /tmp/haiibo-packages-src \
+    || { echo "::error::clone haiibo/packages 失败"; exit 1; }
+git -C /tmp/haiibo-packages-src sparse-checkout set luci-app-onliner \
+    || { echo "::error::sparse-checkout luci-app-onliner 失败"; exit 1; }
+mv /tmp/haiibo-packages-src/luci-app-onliner package/
+rm -rf /tmp/haiibo-packages-src
 sed -i '$i uci set nlbwmon.@nlbwmon[0].refresh_interval=2s' package/lean/default-settings/files/zzz-default-settings
 sed -i '$i uci commit nlbwmon' package/lean/default-settings/files/zzz-default-settings
 chmod 755 package/luci-app-onliner/root/usr/share/onliner/setnlbw.sh
 
 # bxplug
 if [ "$ENABLE_BXPLUG" = "true" ]; then
-    BXPLUG_INFO=$(curl -s "https://api.github.com/repos/linkease/istore-repo/contents/bin/packages/x86_64/nas" | grep -o 'bxplug_[^"]*\.ipk' | head -n 1)
+    BXPLUG_CURL_ARGS=(-fsSL)
+    if [ -n "$GITHUB_TOKEN" ]; then
+        BXPLUG_CURL_ARGS+=(-H "Authorization: Bearer $GITHUB_TOKEN" -H "X-GitHub-Api-Version: 2022-11-28")
+    fi
+    BXPLUG_INFO=$(curl "${BXPLUG_CURL_ARGS[@]}" "https://api.github.com/repos/linkease/istore-repo/contents/bin/packages/x86_64/nas" | grep -o 'bxplug_[^"]*\.ipk' | head -n 1)
 
-    if [ -n "$BXPLUG_INFO" ]; then
-        mkdir -p package/bxplug
-        curl -L -o "package/bxplug/$BXPLUG_INFO" "https://github.com/linkease/istore-repo/raw/refs/heads/main/bin/packages/x86_64/nas/$BXPLUG_INFO"
+    if [ -z "$BXPLUG_INFO" ]; then
+        echo "::error::获取 bxplug ipk 列表失败（可能命中 GitHub API 限流或上游路径变更）"
+        exit 1
+    fi
 
-        cat << 'STRIP_EOF' > package/bxplug/strip_ads.py
+    mkdir -p package/bxplug
+    curl -fsSL -o "package/bxplug/$BXPLUG_INFO" "https://github.com/linkease/istore-repo/raw/refs/heads/main/bin/packages/x86_64/nas/$BXPLUG_INFO" \
+        || { echo "::error::下载 $BXPLUG_INFO 失败"; exit 1; }
+
+    cat << 'STRIP_EOF' > package/bxplug/strip_ads.py
 import os
 import sys
 
@@ -220,7 +242,7 @@ if __name__ == "__main__":
     main()
 STRIP_EOF
 
-        cat << 'FIX_EOF' > package/bxplug/fix_libuci.sh
+    cat << 'FIX_EOF' > package/bxplug/fix_libuci.sh
 #!/bin/sh
 set -e
 STAGING_DIR="$1"
@@ -250,7 +272,7 @@ echo "fix_libuci: ship usr/lib/libuci.so -> /lib/$SON"
 echo "fix_libuci: done"
 FIX_EOF
 
-        cat << 'EOF' > package/bxplug/Makefile
+    cat << 'EOF' > package/bxplug/Makefile
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=bxplug
@@ -288,10 +310,10 @@ endef
 
 $(eval $(call BuildPackage,bxplug))
 EOF
-    fi
 fi
 
 # komari-agent
 if [ "$ENABLE_KOMARI_AGENT" = "true" ]; then
-    git clone https://github.com/oXnMe/openwrt-komari-agent.git package/openwrt-komari-agent
+    git clone --depth=1 https://github.com/oXnMe/openwrt-komari-agent.git package/openwrt-komari-agent \
+        || { echo "::error::clone openwrt-komari-agent 失败"; exit 1; }
 fi
