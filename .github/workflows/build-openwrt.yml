@@ -49,7 +49,7 @@ on:
         type: boolean
         default: true
   schedule:
-    - cron: 0 19 * * *
+    - cron: '23 19 * * *'
 
 env:
   REPO_URL: https://github.com/coolsnowwolf/lede
